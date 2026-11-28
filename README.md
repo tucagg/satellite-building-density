@@ -29,6 +29,27 @@ python -m src.bina_density.train --manifest data/processed/manifest.csv --output
 
 The training command resizes each 512×512 tile to 128×128 by default. Keep the generated manifest with the experiment logs and report the official tile counts for every split.
 
+## Run inference on one image
+
+The best validation checkpoint is saved as `outputs/own_cnn_best.pt` in PyTorch's `.pt` format. To get a density estimate and predicted building mask for one image:
+
+```bash
+python -m src.bina_density.inference --image data/raw/whu/val/image/val_101.tif
+```
+
+The same functionality is available as Python functions:
+
+```python
+from src.bina_density.inference import load_model, predict_image
+
+model, image_size, device = load_model("outputs/own_cnn_best.pt")
+density_pct, building_mask = predict_image(
+    model, "data/raw/whu/val/image/val_101.tif", image_size, device
+)
+```
+
+`density_pct` is the regression estimate from the model. `building_mask` is its auxiliary pixel prediction, returned at the model input resolution (128×128 by default).
+
 The current training entry point is a lightweight custom CNN with two outputs: the required building-density regression and an auxiliary pixel-level building-mask prediction. The auxiliary loss teaches the shared visual features to distinguish labeled buildings from asphalt and other background; it does not guarantee perfect separation. Results include a training-mean baseline, validation/test MAE, RMSE, and R², mask IoU/precision/recall, run time, and the best validation checkpoint. CodeCarbon is optional and is used when installed. Pretrained ResNet18 and MobileNetV3 comparisons, ablation runs, and the final Pareto analysis remain follow-up experiments.
 
 ## Important project checks
@@ -46,4 +67,5 @@ src/bina_density/prepare_data.py  Scene-level split and patch manifest creation
 src/bina_density/data.py          Image/mask loading and density targets
 src/bina_density/model.py         Lightweight custom CNN
 src/bina_density/train.py         Training, metrics, checkpoint, optional emissions
+src/bina_density/inference.py     Checkpoint loading and single-image prediction
 ```
