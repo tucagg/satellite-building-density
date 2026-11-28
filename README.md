@@ -50,7 +50,22 @@ density_pct, building_mask = predict_image(
 
 `density_pct` is the regression estimate from the model. `building_mask` is its auxiliary pixel prediction, returned at the model input resolution (128×128 by default).
 
-The current training entry point is a lightweight custom CNN with two outputs: the required building-density regression and an auxiliary pixel-level building-mask prediction. The auxiliary loss teaches the shared visual features to distinguish labeled buildings from asphalt and other background; it does not guarantee perfect separation. Results include a training-mean baseline, validation/test MAE, RMSE, and R², mask IoU/precision/recall, run time, and the best validation checkpoint. CodeCarbon is optional and is used when installed. Pretrained ResNet18 and MobileNetV3 comparisons, ablation runs, and the final Pareto analysis remain follow-up experiments.
+The current training entry point is a lightweight custom CNN with two outputs: the required building-density regression and an auxiliary pixel-level building-mask prediction. The auxiliary loss teaches the shared visual features to distinguish labeled buildings from asphalt and other background; it does not guarantee perfect separation. Results include a training-mean baseline, validation/test MAE, RMSE, and R², mask IoU/precision/recall, run time, and the best validation checkpoint. CodeCarbon is optional and is used when installed. ImageNet-pretrained ResNet18 and MobileNetV3-Large comparison is available below; ablation runs and the final Pareto analysis remain follow-up experiments.
+
+## ImageNet transfer-learning comparison
+
+Install the matching TorchVision package for the installed PyTorch version, then run both pretrained models with the same WHU manifest and split:
+
+```bash
+python -m pip install -r requirements.txt
+python -m src.bina_density.train_transfer \
+  --manifest data/processed/manifest.csv \
+  --architecture both \
+  --output outputs/transfer \
+  --epochs 50 --batch-size 32 --patch-size 128 --seed 42
+```
+
+The script fine-tunes ImageNet-pretrained ResNet18 and MobileNetV3-Large. Each model uses the same density and auxiliary-mask losses as the custom CNN. Validation MAE selects the checkpoint; the test split is evaluated after training. The first run downloads the pretrained weights. Per-model checkpoints, metrics, training histories, and CodeCarbon logs go into `outputs/transfer/<architecture>/`; `outputs/transfer/model_comparison.csv` compares the two transfer models with the existing custom CNN result.
 
 ## Important project checks
 
