@@ -1,0 +1,4 @@
+numpy>=1.26
+Pillow>=10.0
+torch>=2.2
+codecarbon>=2.4
