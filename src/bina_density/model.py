@@ -35,6 +35,12 @@ class LightweightCNN(nn.Module):
             nn.BatchNorm2d(width * 4),
             nn.ReLU(inplace=True),
 
+            # Dördüncü evrişim bloğu daha karmaşık ve geniş bağlamlı özellikler öğrenir.
+            # Bu katman width*4 kanalı width*8 kanala çıkarır ve harita boyutunu yarıya indirir.
+            nn.Conv2d(width * 4, width * 8, kernel_size=3, stride=2, padding=1, bias=False),
+            nn.BatchNorm2d(width * 8),
+            nn.ReLU(inplace=True),
+
             # Her özellik haritasının uzamsal genişlik/yüksekliğini 1'e indirir.
             # Yoğunluk başlığı için her kanalın bütün görüntüden özetini verir.
             nn.AdaptiveAvgPool2d(1),
@@ -43,8 +49,10 @@ class LightweightCNN(nn.Module):
         )
 
         # Regresyon başlığı: özellik vektörünü tek bir bina yoğunluğu sayısına çevirir.
-        # Önce width*4 -> width*2, ReLU, sonra width*2 -> 1 değer.
+        # Yeni dördüncü bloktan width*8 özellik gelir; katmanlar bunu kademeli daraltır.
         self.regressor = nn.Sequential(
+            nn.Linear(width * 8, width * 4),
+            nn.ReLU(inplace=True),
             nn.Linear(width * 4, width * 2),
             nn.ReLU(inplace=True),
             nn.Linear(width * 2, 1),
@@ -53,12 +61,12 @@ class LightweightCNN(nn.Module):
         # Yardımcı maske başlığı: her piksel konumuna bina skoru üretir.
         # Bu başlık pooled vektör yerine uzamsal feature haritasını kullanır.
         self.mask_head = nn.Sequential(
-            # Kanal sayısını azaltırken komşu piksel özelliklerini birleştir.
-            nn.Conv2d(width * 4, width * 2, kernel_size=3, padding=1, bias=False),
-            nn.BatchNorm2d(width * 2),
+            # Yeni dördüncü bloktan gelen width*8 kanalı maske özelliklerine indir.
+            nn.Conv2d(width * 8, width * 4, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(width * 4),
             nn.ReLU(inplace=True),
             # Her uzamsal konum için tek bina/arka plan skoru çıkar.
-            nn.Conv2d(width * 2, 1, kernel_size=1),
+            nn.Conv2d(width * 4, 1, kernel_size=1),
         )
 
     def forward(self, inputs):

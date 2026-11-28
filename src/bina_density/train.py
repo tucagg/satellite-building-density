@@ -144,6 +144,12 @@ def main() -> None:
                         help="Weight of auxiliary building-mask loss relative to density regression loss.")
     # Validation MAE bu kadar epoch iyileşmezse eğitimi durdur.
     parser.add_argument("--patience", type=int, default=8)
+    # Deneme aşamasında test split'ine hiç dokunmadan yalnızca validation sonucu yaz.
+    parser.add_argument(
+        "--validation-only",
+        action="store_true",
+        help="Skip test evaluation and save validation-only results for tuning.",
+    )
     # Rastgele sayı üreteçlerinin başlangıç değeri; tekrarlanabilirliği artırır.
     parser.add_argument("--seed", type=int, default=42)
     # Girilen değerlerin eğitim için anlamlı olmasını kontrol et.
@@ -263,6 +269,41 @@ def main() -> None:
     # Eğitim sırasında seçilmiş en iyi validation checkpoint'ini tekrar yükle.
     checkpoint = torch.load(best_path, map_location=device, weights_only=True)
     model.load_state_dict(checkpoint["model_state_dict"])
+
+    # Ayar denemeleri sırasında test split'ini değerlendirmeden çık.
+    # Böylece model/ayar seçimi test verisine bakılarak yapılmaz.
+    if args.validation_only:
+        # En iyi checkpoint'i validation kümesinde yeniden ölç; son epoch'u değil,
+        # validation MAE'ye göre seçilmiş checkpoint'in sonucunu kaydediyoruz.
+        val_targets, val_preds = predict(model, val_loader, device)
+        validation_result = {
+            "model": "LightweightCNN",
+            "seed": args.seed,
+            "device": str(device),
+            "patch_size": args.patch_size,
+            "width": args.width,
+            "mask_loss_weight": args.mask_loss_weight,
+            "parameter_count": sum(parameter.numel() for parameter in model.parameters()),
+            "training_seconds": duration_seconds,
+            "codecarbon_emissions_kg_co2eq": emissions_kg,
+            "source_scene_counts": source_counts(args.manifest),
+            "best_val": regression_metrics(val_targets, val_preds),
+            "best_val_mae_pct_points": best_val_mae,
+        }
+        # Ayrı dosya adı, tam test sonuçlarıyla karışmasını önler.
+        (args.output / "validation_results.json").write_text(
+            json.dumps(validation_result, indent=2), encoding="utf-8"
+        )
+        # Epoch geçmişi de saklanır; sonradan train loss / validation MAE incelenebilir.
+        with (args.output / "training_history.csv").open("w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(
+                f, fieldnames=["epoch", "train_total_loss", "val_mae_pct_points"]
+            )
+            writer.writeheader()
+            writer.writerows(history)
+        print(json.dumps(validation_result, indent=2))
+        return
+
     # Baseline için gerçek train hedeflerinin ortalamasını bul.
     train_targets, _ = predict(model, DataLoader(train_set, batch_size=args.batch_size, shuffle=False), device)
     # Test verisi yalnızca model seçildikten sonra son rapor için değerlendirilir.
