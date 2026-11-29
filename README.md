@@ -24,10 +24,10 @@ From this directory, install the dependencies and run:
 ```bash
 python -m pip install -r requirements.txt
 python -m src.bina_density.prepare_data --whu-root data/raw/whu --output data/processed/manifest.csv
-python -m src.bina_density.train --manifest data/processed/manifest.csv --output outputs --epochs 50 --patch-size 128
+python -m src.bina_density.train --manifest data/processed/manifest.csv --output outputs --epochs 50 --patch-size 128 --mask-loss-weight 0.25
 ```
 
-The training command resizes each 512×512 tile to 128×128 by default. Keep the generated manifest with the experiment logs and report the official tile counts for every split.
+The baseline command above explicitly resizes each 512×512 tile to 128×128 and uses a mask-loss weight of 0.25. The current custom trainer defaults to 256×256 for the next resolution experiment; pass `--patch-size 128` to reproduce the baseline. Keep the generated manifest with the experiment logs and report the official tile counts for every split.
 
 ## Run inference on one image
 

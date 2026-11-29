@@ -135,8 +135,9 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=50)
     # Bir optimizer adımında aynı anda işlenecek görüntü sayısı.
     parser.add_argument("--batch-size", type=int, default=32)
-    # Modele verilen kare giriş kenarı; 128 demek 128x128 piksel demektir.
-    parser.add_argument("--patch-size", type=int, default=128, help="Input image side length for this run.")
+    # Modele verilen kare giriş kenarı; yeni çözünürlük denemesi için varsayılan 256.
+    # Eski 128x128 koşusunu tekrarlamak isteyenler --patch-size 128 verebilir.
+    parser.add_argument("--patch-size", type=int, default=256, help="Input image side length for this run.")
     # CNN'in ilk katmanlarındaki kanal genişliğini ayarlar; büyüdükçe model büyür.
     parser.add_argument("--width", type=int, default=24)
     # Toplam kayıpta maske yardımcı görevinin ağırlığı.
