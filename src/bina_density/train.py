@@ -187,6 +187,12 @@ def main() -> None:
     model = LightweightCNN(args.width).to(device)
     # AdamW öğrenme oranını günceller ve ağırlıklara küçük düzenlileştirme uygular.
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
+    # Validation MAE birkaç epoch iyileşmezse öğrenme oranını yarıya indir.
+    # Bu, modelin iyi bir noktaya yaklaştığında daha küçük adımlarla ince ayar
+    # yapmasını sağlar; lr hiçbir zaman 1e-5 değerinin altına düşmez.
+    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+        optimizer, mode="min", factor=0.5, patience=3, min_lr=1e-5
+    )
     # Huber kaybı küçük hatalarda karesel, büyük hatalarda daha dayanıklıdır.
     criterion = nn.HuberLoss(delta=0.1)
     # BCEWithLogitsLoss sigmoid'i kendi içinde ve sayısal olarak güvenli hesaplar.
@@ -245,10 +251,22 @@ def main() -> None:
             val_targets, val_preds = predict(model, val_loader, device)
             # En iyi checkpoint'i seçmek için validation MAE kullanılır.
             val_mae = regression_metrics(val_targets, val_preds)["mae_pct_points"]
+            # Validation ilerlemiyorsa scheduler bir sonraki epoch için lr'yi düşürebilir.
+            scheduler.step(val_mae)
+            # Yeni learning rate'i hem terminalde hem CSV geçmişinde göster.
+            current_lr = float(optimizer.param_groups[0]["lr"])
             # Öğrenme eğrisini daha sonra CSV/plot için sakla.
-            history.append({"epoch": epoch, "train_total_loss": float(np.mean(losses)), "val_mae_pct_points": val_mae})
+            history.append({
+                "epoch": epoch,
+                "train_total_loss": float(np.mean(losses)),
+                "val_mae_pct_points": val_mae,
+                "learning_rate": current_lr,
+            })
             # Terminalde eğitim ilerlemesini göster; pp yüzde puanı demektir.
-            print(f"epoch={epoch:03d} train_total_loss={np.mean(losses):.5f} val_mae={val_mae:.3f} pp")
+            print(
+                f"epoch={epoch:03d} train_total_loss={np.mean(losses):.5f} "
+                f"val_mae={val_mae:.3f} pp lr={current_lr:.6g}"
+            )
             # Validation MAE daha düşükse bu epoch şimdiye kadarki en iyidir.
             if val_mae < best_val_mae:
                 # En iyi değeri güncelle ve erken durdurma sayacını sıfırla.
@@ -298,7 +316,10 @@ def main() -> None:
         # Epoch geçmişi de saklanır; sonradan train loss / validation MAE incelenebilir.
         with (args.output / "training_history.csv").open("w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(
-                f, fieldnames=["epoch", "train_total_loss", "val_mae_pct_points"]
+                f,
+                fieldnames=[
+                    "epoch", "train_total_loss", "val_mae_pct_points", "learning_rate"
+                ],
             )
             writer.writeheader()
             writer.writerows(history)
@@ -365,7 +386,10 @@ def main() -> None:
     # Her epoch'un train loss ve validation MAE değerlerini ayrı dosyada tut.
     with (args.output / "training_history.csv").open("w", newline="", encoding="utf-8") as f:
         # Geçmiş sözlüklerindeki alanlarla aynı başlıkları tanımla.
-        writer = csv.DictWriter(f, fieldnames=["epoch", "train_total_loss", "val_mae_pct_points"])
+        writer = csv.DictWriter(
+            f,
+            fieldnames=["epoch", "train_total_loss", "val_mae_pct_points", "learning_rate"],
+        )
         writer.writeheader()
         # Birden çok epoch satırını yaz.
         writer.writerows(history)
